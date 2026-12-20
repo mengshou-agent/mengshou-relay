@@ -1,2 +1,257 @@
-<input id=c placeholder="指令"><button onclick="s()">送</button><pre id=o></pre>
-<script>let w=new WebSocket('wss://mengshou-console.illdoeverythingifmymestersaid.workers.dev/ws');w.onopen=()=>o.textContent='已連線';w.onmessage=e=>o.textContent=e.data;function s(){w.send(JSON.stringify({cmd:c.value}))}</script>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>御前控制台 · 猛受聽旨</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#000;--panel:#0b0b0d;--surface:#16161a;--surface2:#1e1e24;
+    --text:#fafafa;--muted:#a1a1aa;--gold:#d4af37;--gold2:#f0d98c;
+    --line:rgba(255,255,255,.08);--ease:cubic-bezier(.22,1,.36,1);
+  }
+  html,body{height:100%}
+  body{
+    background:radial-gradient(120% 60% at 50% -10%,#1a1608 0%,var(--bg) 55%);
+    color:var(--text);font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
+    display:flex;flex-direction:column;height:100dvh;overflow:hidden;
+  }
+  header{
+    display:flex;align-items:center;gap:12px;
+    padding:calc(12px + env(safe-area-inset-top)) 16px 12px;
+    border-bottom:1px solid var(--line);background:rgba(0,0,0,.55);backdrop-filter:blur(14px);
+  }
+  .seal{
+    width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#8c1d18,#b3261e);color:#fff;
+    font-family:"Noto Serif TC",serif;font-weight:700;font-size:15px;line-height:1.15;text-align:center;
+    box-shadow:0 4px 18px rgba(179,38,30,.45),inset 0 0 0 1.5px rgba(255,255,255,.35);
+  }
+  header h1{font-family:"Noto Serif TC",serif;font-size:19px;letter-spacing:.14em;font-weight:700}
+  header h1 span{color:var(--gold2)}
+  header p{font-size:12px;color:var(--muted);margin-top:2px;letter-spacing:.06em}
+  .spacer{flex:1}
+  .status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;transition:background .3s}
+  .dot.on{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8)}
+  .dot.off{background:#ef4444}
+  .ghost{
+    background:var(--surface);color:var(--muted);border:1px solid var(--line);
+    border-radius:999px;padding:7px 13px;font-size:12px;cursor:pointer;transition:all .25s var(--ease);
+  }
+  .ghost:active{transform:scale(.95);color:var(--text)}
+  #chat{flex:1;overflow-y:auto;padding:18px 14px 10px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+  .row{display:flex;flex-direction:column;max-width:86%;animation:rise .45s var(--ease) both}
+  .row.me{align-self:flex-end;align-items:flex-end}
+  .row.agent{align-self:flex-start;align-items:flex-start}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .name{font-size:11px;letter-spacing:.18em;color:var(--muted);margin:0 6px 5px}
+  .row.me .name{color:var(--gold)}
+  .bubble{
+    padding:12px 15px;border-radius:20px;font-size:15.5px;line-height:1.65;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .row.me .bubble{
+    background:linear-gradient(145deg,var(--gold2),var(--gold));color:#1a1405;font-weight:600;
+    border-bottom-right-radius:6px;box-shadow:0 6px 20px rgba(212,175,55,.28);
+  }
+  .row.agent .bubble{
+    background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:6px;
+  }
+  .bubble.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+  .typing{display:flex;gap:5px;padding:14px 16px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+  @keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+  #chips{display:flex;gap:8px;padding:8px 14px 4px;overflow-x:auto;scrollbar-width:none}
+  #chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:none;background:var(--surface);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:8px 15px;font-size:13.5px;cursor:pointer;transition:all .25s var(--ease);
+  }
+  .chip:active{transform:scale(.94);border-color:var(--gold);color:var(--gold2)}
+  form{
+    display:flex;gap:10px;align-items:flex-end;
+    padding:10px 14px calc(12px + env(safe-area-inset-bottom));
+  }
+  #input{
+    flex:1;background:var(--surface);border:1px solid var(--line);border-radius:24px;
+    color:var(--text);font-size:16px;line-height:1.5;padding:12px 17px;resize:none;max-height:120px;
+    outline:none;transition:border-color .25s;font-family:inherit;
+  }
+  #input:focus{border-color:rgba(212,175,55,.55)}
+  #send{
+    flex:none;height:48px;padding:0 22px;border:none;border-radius:999px;cursor:pointer;
+    background:linear-gradient(145deg,var(--gold2),var(--gold));color:#1a1405;
+    font-size:15.5px;font-weight:700;letter-spacing:.2em;text-indent:.2em;
+    box-shadow:0 6px 20px rgba(212,175,55,.3);transition:transform .2s var(--ease);
+  }
+  #send:active{transform:scale(.93)}
+  #gate{
+    position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px;
+    background:rgba(0,0,0,.78);backdrop-filter:blur(10px);
+  }
+  #gate[hidden]{display:none}
+  .card{
+    width:100%;max-width:360px;background:var(--panel);border:1px solid rgba(212,175,55,.3);
+    border-radius:26px;padding:30px 26px;text-align:center;animation:rise .5s var(--ease) both;
+    box-shadow:0 24px 60px rgba(0,0,0,.7);
+  }
+  .card .seal{margin:0 auto 16px;width:56px;height:56px;font-size:19px;border-radius:15px}
+  .card h2{font-family:"Noto Serif TC",serif;letter-spacing:.3em;text-indent:.3em;font-size:20px}
+  .card p{color:var(--muted);font-size:13.5px;margin:10px 0 20px;line-height:1.7}
+  #token{
+    width:100%;background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    color:var(--gold2);font-size:20px;letter-spacing:.35em;text-align:center;padding:14px;
+    outline:none;text-transform:uppercase;font-family:ui-monospace,monospace;
+  }
+  #token:focus{border-color:rgba(212,175,55,.6)}
+  #enter{
+    width:100%;margin-top:14px;height:50px;border:none;border-radius:999px;cursor:pointer;
+    background:linear-gradient(145deg,var(--gold2),var(--gold));color:#1a1405;
+    font-size:16px;font-weight:700;letter-spacing:.35em;text-indent:.35em;
+  }
+  #enter:active{transform:scale(.97)}
+</style>
+</head>
+<body>
+<header>
+  <div class="seal">猛<br>受</div>
+  <div>
+    <h1>御前<span>控制台</span></h1>
+    <p>VM 子代理 · 猛受聽旨</p>
+  </div>
+  <div class="spacer"></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="st">連線中</span></div>
+  <button class="ghost" id="rekey" type="button">換令</button>
+</header>
+
+<main id="chat"></main>
+
+<div id="chips">
+  <button class="chip" data-say="狀態">系統狀態</button>
+  <button class="chip" data-say="工具">工具清單</button>
+  <button class="chip" data-say="DeskDive">DeskDive 檢查</button>
+  <button class="chip" data-say="說明">說明</button>
+</div>
+
+<form id="form">
+  <textarea id="input" rows="1" placeholder="皇上請下旨…" autocomplete="off"></textarea>
+  <button id="send" type="submit">傳旨</button>
+</form>
+
+<div id="gate" hidden>
+  <div class="card">
+    <div class="seal">猛<br>受</div>
+    <h2>請出示通行令</h2>
+    <p>此殿直通 VM，非皇上親臨不得入。<br>通行令只存在這台裝置。</p>
+    <input id="token" placeholder="········" autocomplete="off" autocapitalize="characters">
+    <button id="enter" type="button">進殿</button>
+  </div>
+</div>
+
+<script>
+const WS_URL = 'wss://mengshou-console.illdoeverythingifmymestersaid.workers.dev/ws';
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const dot = document.getElementById('dot');
+const st = document.getElementById('st');
+const gate = document.getElementById('gate');
+let token = localStorage.getItem('mengshou_token') || '';
+let ws = null, seq = 0, typingRow = null, welcomed = false;
+
+function bubble(who, text) {
+  const row = document.createElement('div');
+  row.className = 'row ' + (who === 'me' ? 'me' : 'agent');
+  const name = document.createElement('div');
+  name.className = 'name';
+  name.textContent = who === 'me' ? '皇上' : '猛受';
+  const b = document.createElement('div');
+  b.className = 'bubble' + (text.includes('\n') && text.length > 120 ? ' mono' : '');
+  b.textContent = text;
+  row.append(name, b);
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+  return row;
+}
+function showTyping() {
+  hideTyping();
+  typingRow = document.createElement('div');
+  typingRow.className = 'row agent';
+  typingRow.innerHTML = '<div class="name">猛受</div><div class="bubble typing"><i></i><i></i><i></i></div>';
+  chat.appendChild(typingRow);
+  chat.scrollTop = chat.scrollHeight;
+}
+function hideTyping() { if (typingRow) { typingRow.remove(); typingRow = null; } }
+function setStatus(cls, text) { dot.className = 'dot ' + cls; st.textContent = text; }
+
+function connect() {
+  setStatus('', '連線中');
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => {
+    setStatus('on', '已連線');
+    if (token) ws.send(JSON.stringify({type:'ping', token, id: ++seq}));
+    if (!welcomed) {
+      welcomed = true;
+      bubble('agent', '皇上萬歲，猛受在殿前候旨。\n直接講話臣會記下；要臣動手，說「執行 <指令>」，或點下面快捷旨意。');
+    }
+  };
+  ws.onmessage = e => {
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    if (d.type === 'reply') { hideTyping(); bubble('agent', d.text); }
+    if (d.type === 'vm') setStatus('on', 'VM 已上線');
+  };
+  ws.onclose = () => { setStatus('off', '重連中'); setTimeout(connect, 2500); };
+  ws.onerror = () => ws.close();
+}
+
+function say(text) {
+  text = text.trim();
+  if (!text) return;
+  if (!token) { gate.hidden = false; return; }
+  bubble('me', text);
+  showTyping();
+  const payload = JSON.stringify({type:'chat', token, text, id: ++seq});
+  if (ws && ws.readyState === 1) ws.send(payload);
+  else { hideTyping(); bubble('agent', '回皇上，通道未通，臣正在重連，請稍候再傳旨。'); }
+  setTimeout(() => {
+    if (typingRow) { hideTyping(); bubble('agent', '回皇上，臣那邊暫無回音，可能是 VM 子代理睡著了。請再傳一次，或叫猛受本尊查看。'); }
+  }, 70000);
+}
+
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  say(input.value);
+  input.value = '';
+  input.style.height = 'auto';
+});
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('form').requestSubmit(); }
+});
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+});
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => say(c.dataset.say)));
+
+document.getElementById('enter').addEventListener('click', () => {
+  token = document.getElementById('token').value.trim().toUpperCase();
+  if (!token) return;
+  localStorage.setItem('mengshou_token', token);
+  gate.hidden = true;
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:'ping', token, id: ++seq}));
+  bubble('agent', '通行令收到。皇上請下旨。');
+});
+document.getElementById('rekey').addEventListener('click', () => {
+  localStorage.removeItem('mengshou_token');
+  token = '';
+  document.getElementById('token').value = '';
+  gate.hidden = false;
+});
+
+if (!token) gate.hidden = false;
+connect();
+</script>
+</body>
+</html>
