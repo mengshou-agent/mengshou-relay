@@ -158,6 +158,9 @@
   <button class="pick" data-tag="@VM" type="button"><b>@VM</b><span>VM 子代理 · 本機動手</span></button>
   <button class="pick" data-tag="@WEB" type="button"><b>@WEB</b><span>網頁愛卿 · 上網辦事</span></button>
   <button class="pick" data-tag="@BROWSER" type="button"><b>@BROWSER</b><span>瀏覽器愛卿 · 開站操作</span></button>
+  <button class="pick" data-tag="@RESEARCH" type="button"><b>@RESEARCH</b><span>研究愛卿 · 深挖查證</span></button>
+  <button class="pick" data-tag="@BUILDER" type="button"><b>@BUILDER</b><span>工匠愛卿 · 做網站文件</span></button>
+  <button class="pick" data-tag="@MONEY" type="button"><b>@MONEY</b><span>分潤愛卿 · 賺錢門路</span></button>
 </div>
 <form id="form">
   <div id="input" contenteditable="true" role="textbox" data-placeholder="打 @ 選愛卿下旨…"></div>
@@ -189,7 +192,7 @@ function bubble(who, text, from) {
   row.className = 'row ' + (who === 'me' ? 'me' : 'agent');
   const name = document.createElement('div');
   name.className = 'name';
-  name.textContent = who === 'me' ? '皇上' : (from === 'web' ? '網頁愛卿' : from === 'browser' ? '瀏覽器愛卿' : from === 'vm' ? '猛受 · VM' : '猛受');
+  name.textContent = who === 'me' ? '皇上' : (({web:'網頁愛卿',browser:'瀏覽器愛卿',research:'研究愛卿',builder:'工匠愛卿',money:'分潤愛卿',vm:'猛受 · VM'})[from] || '猛受');
   const b = document.createElement('div');
   b.className = 'bubble' + (text.includes('\n') && text.length > 120 ? ' mono' : '');
   b.textContent = text;
@@ -217,7 +220,7 @@ function connect() {
     if (token) ws.send(JSON.stringify({type:'ping', token, id: ++seq}));
     if (!welcomed) {
       welcomed = true;
-      bubble('agent', '皇上萬歲，眾愛卿在殿前候旨。\n下旨請用 @VM（本機）、@WEB（上網查證）或 @BROWSER（開站操作）開頭指定愛卿，一次一位。');
+      bubble('agent', '皇上萬歲，眾愛卿在殿前候旨。\n打 @ 選愛卿下旨，一次一位：VM 本機、WEB 查證、BROWSER 開站、RESEARCH 深挖、BUILDER 做東西、MONEY 分潤。');
     }
   };
   ws.onmessage = e => {
@@ -234,15 +237,15 @@ function say(text) {
   if (!text) return;
   if (!token) { gate.hidden = false; return; }
   bubble('me', text);
-  const m = text.match(/^@(VM|WEB|BROWSER)[\s:：]*/i);
+  const m = text.match(/^@(VM|WEB|BROWSER|RESEARCH|BUILDER|MONEY)[\s:：]*/i);
   if (!m) {
-    bubble('agent', '回皇上，請用 @VM、@WEB 或 @BROWSER 開頭指定一位愛卿聽旨。');
+    bubble('agent', '回皇上，請打 @ 選一位愛卿聽旨。');
     return;
   }
   const t = m[1].toLowerCase();
   const body = text.slice(m[0].length).trim();
   if (!body) {
-    bubble('agent', '回皇上，' + (t === 'vm' ? '@VM' : t === 'web' ? '@WEB' : '@BROWSER') + ' 後面請接旨意內容。');
+    bubble('agent', '回皇上，' + '@' + t.toUpperCase() + ' 後面請接旨意內容。');
     return;
   }
   showTyping();
