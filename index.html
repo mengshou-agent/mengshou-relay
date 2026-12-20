@@ -1,0 +1,2 @@
+<input id=c placeholder="指令"><button onclick="s()">送</button><pre id=o></pre>
+<script>let w=new WebSocket('ws://127.0.0.1:18765');w.onmessage=e=>o.textContent=e.data;function s(){w.send(JSON.stringify({cmd:c.value}))}</script>
