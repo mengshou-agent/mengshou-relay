@@ -217,7 +217,7 @@ function say(text) {
   else { hideTyping(); bubble('agent', '回皇上，通道未通，臣正在重連，請稍候再傳旨。'); }
   setTimeout(() => {
     if (typingRow) { hideTyping(); bubble('agent', '回皇上，臣那邊暫無回音，可能是 VM 子代理睡著了。請再傳一次，或叫猛受本尊查看。'); }
-  }, 70000);
+  }, 200000);
 }
 
 document.getElementById('form').addEventListener('submit', e => {
