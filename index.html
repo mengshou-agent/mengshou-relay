@@ -133,22 +133,17 @@
   <button class="ghost" id="rekey" type="button">換令</button>
 </header>
 
-<nav id="court">
-  <button class="seat" data-target="vm" type="button">VM 子代理</button>
-  <button class="seat" data-target="web" type="button">網頁愛卿</button>
-  <button class="seat on" data-target="both" type="button">眾愛卿</button>
-</nav>
 <main id="chat"></main>
 
 <div id="chips">
-  <button class="chip" data-say="狀態">系統狀態</button>
-  <button class="chip" data-say="工具">工具清單</button>
-  <button class="chip" data-say="DeskDive">DeskDive 檢查</button>
-  <button class="chip" data-say="說明">說明</button>
+  <button class="chip" data-say="@VM 狀態">系統狀態</button>
+  <button class="chip" data-say="@VM 工具">工具清單</button>
+  <button class="chip" data-say="@VM DeskDive">DeskDive 檢查</button>
+  <button class="chip" data-say="@VM 說明">說明</button>
 </div>
 
 <form id="form">
-  <textarea id="input" rows="1" placeholder="皇上請下旨…" autocomplete="off"></textarea>
+  <textarea id="input" rows="1" placeholder="@VM 或 @WEB 開頭下旨…" autocomplete="off"></textarea>
   <button id="send" type="submit">傳旨</button>
 </form>
 
@@ -170,7 +165,7 @@ const dot = document.getElementById('dot');
 const st = document.getElementById('st');
 const gate = document.getElementById('gate');
 let token = localStorage.getItem('mengshou_token') || '';
-let ws = null, seq = 0, typingRow = null, welcomed = false, target = 'both', pending = 0;
+let ws = null, seq = 0, typingRow = null, welcomed = false, pending = 0;
 
 function bubble(who, text, from) {
   const row = document.createElement('div');
@@ -205,7 +200,7 @@ function connect() {
     if (token) ws.send(JSON.stringify({type:'ping', token, id: ++seq}));
     if (!welcomed) {
       welcomed = true;
-      bubble('agent', '皇上萬歲，眾愛卿在殿前候旨。\nVM 子代理管本機動手，網頁愛卿管上網辦事；上方選要誰聽旨，或選「眾愛卿」一起回。');
+      bubble('agent', '皇上萬歲，眾愛卿在殿前候旨。\n下旨請用 @VM（本機動手）或 @WEB（上網辦事）開頭指定愛卿，一次一位。');
     }
   };
   ws.onmessage = e => {
@@ -217,15 +212,25 @@ function connect() {
   ws.onerror = () => ws.close();
 }
 
-function say(text, forceTarget) {
+function say(text) {
   text = text.trim();
   if (!text) return;
   if (!token) { gate.hidden = false; return; }
   bubble('me', text);
+  const m = text.match(/^@(VM|WEB)[\s:：]*/i);
+  if (!m) {
+    bubble('agent', '回皇上，請用 @VM 或 @WEB 開頭指定一位愛卿聽旨。');
+    return;
+  }
+  const t = m[1].toLowerCase();
+  const body = text.slice(m[0].length).trim();
+  if (!body) {
+    bubble('agent', '回皇上，' + (t === 'vm' ? '@VM' : '@WEB') + ' 後面請接旨意內容。');
+    return;
+  }
   showTyping();
-  const t = forceTarget || target;
-  pending += (t === 'both' ? 2 : 1);
-  const payload = JSON.stringify({type:'chat', token, text, target: t, id: ++seq});
+  pending += 1;
+  const payload = JSON.stringify({type:'chat', token, text: body, target: t, id: ++seq});
   if (ws && ws.readyState === 1) ws.send(payload);
   else { pending = 0; hideTyping(); bubble('agent', '回皇上，通道未通，臣正在重連，請稍候再傳旨。'); }
   setTimeout(() => {
@@ -246,12 +251,7 @@ input.addEventListener('input', () => {
   input.style.height = 'auto';
   input.style.height = Math.min(input.scrollHeight, 120) + 'px';
 });
-document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => say(c.dataset.say, 'vm')));
-document.querySelectorAll('.seat').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.seat').forEach(x => x.classList.remove('on'));
-  b.classList.add('on');
-  target = b.dataset.target;
-}));
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => say(c.dataset.say)));
 
 document.getElementById('enter').addEventListener('click', () => {
   token = document.getElementById('token').value.trim().toUpperCase();
